@@ -1,5 +1,6 @@
-# Publishing a new version: change VERSION in server.py, commit, then push a tag
-# with the same number (for example v3.1.1). This builds the installer on a clean
+# Publishing a new version: change VERSION in server.py and commit. Then either
+# push a matching tag (for example v3.1.1), or open Actions > Release > Run workflow
+# with "publish" ticked, which creates the tag for you. This builds the installer on a clean
 # GitHub Windows machine and publishes it with its SHA-256 fingerprint. Installed
 # copies of PhonePad then offer the update on their next start.
 name: Release
@@ -8,6 +9,11 @@ on:
   push:
     tags: ["v*.*.*"]
   workflow_dispatch:
+    inputs:
+      publish:
+        description: "Publish a release for the VERSION in server.py (creates the tag)"
+        type: boolean
+        default: true
 
 permissions:
   contents: write   # create the release; nothing else
@@ -33,16 +39,16 @@ jobs:
             throw "Tag ${{ github.ref_name }} doesn't match VERSION ${{ steps.build.outputs.version }} in server.py"
           }
       - name: Publish release
-        if: startsWith(github.ref, 'refs/tags/')
+        if: startsWith(github.ref, 'refs/tags/') || inputs.publish
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           $v = "${{ steps.build.outputs.version }}"
           gh release create "v$v" "dist/PhonePad-Setup-$v.exe" "dist/SHA256SUMS.txt" `
-            --title "PhonePad $v" --notes-file packaging/release-notes.md
+            --target "${{ github.sha }}" --title "PhonePad $v" --notes-file packaging/release-notes.md
       - name: Keep the installer (manual runs)
-        if: "!startsWith(github.ref, 'refs/tags/')"
+        if: "!startsWith(github.ref, 'refs/tags/') && !inputs.publish"
         uses: actions/upload-artifact@v4
         with:
           name: PhonePad-Setup
