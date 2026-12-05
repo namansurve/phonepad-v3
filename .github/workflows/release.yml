@@ -1,0 +1,51 @@
+# Publishing a new version: change VERSION in server.py, commit, then push a tag
+# with the same number (for example v3.1.1). This builds the installer on a clean
+# GitHub Windows machine and publishes it with its SHA-256 fingerprint. Installed
+# copies of PhonePad then offer the update on their next start.
+name: Release
+
+on:
+  push:
+    tags: ["v*.*.*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write   # create the release; nothing else
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Build installer
+        id: build
+        shell: pwsh
+        run: ./packaging/build-ci.ps1
+      - name: Tag must match server.py
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: pwsh
+        run: |
+          if ("${{ github.ref_name }}" -ne "v${{ steps.build.outputs.version }}") {
+            throw "Tag ${{ github.ref_name }} doesn't match VERSION ${{ steps.build.outputs.version }} in server.py"
+          }
+      - name: Publish release
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $v = "${{ steps.build.outputs.version }}"
+          gh release create "v$v" "dist/PhonePad-Setup-$v.exe" "dist/SHA256SUMS.txt" `
+            --title "PhonePad $v" --notes-file packaging/release-notes.md
+      - name: Keep the installer (manual runs)
+        if: "!startsWith(github.ref, 'refs/tags/')"
+        uses: actions/upload-artifact@v4
+        with:
+          name: PhonePad-Setup
+          path: |
+            dist/PhonePad-Setup-*.exe
+            dist/SHA256SUMS.txt

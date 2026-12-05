@@ -1,0 +1,56 @@
+# Monthly health check: rebuilds PhonePad on GitHub's newest Windows machine and
+# runs the tests, plus the server tests on the newest Python. If anything broke
+# (a Windows change, a library change), it opens an issue so it can be fixed and
+# released, and every installed copy then gets the fix through "Update now".
+name: Health check
+
+on:
+  schedule:
+    - cron: "17 6 1 * *"   # 1st of every month
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Build installer and run tests
+        shell: pwsh
+        run: ./packaging/build-ci.ps1
+
+  newest-python:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+          allow-prereleases: false
+      - name: Server tests on the newest Python and libraries
+        shell: pwsh
+        run: |
+          python -m pip install --quiet aiohttp qrcode
+          python tests/security.py
+          if ($LASTEXITCODE -ne 0) { throw "tests failed" }
+
+  report:
+    needs: [build, newest-python]
+    if: failure()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Open an issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh issue create --repo "${{ github.repository }}" \
+            --title "Health check failed ($(date +%Y-%m))" \
+            --body "The monthly build or tests failed: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}. Something PhonePad depends on changed. Fix it, bump VERSION, and tag a release so installed copies can update."

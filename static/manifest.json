@@ -1,0 +1,10 @@
+{
+  "name": "PhonePad",
+  "short_name": "PhonePad",
+  "start_url": "/",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#18214A",
+  "theme_color": "#18214A",
+  "icons": [{ "src": "/static/icon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}

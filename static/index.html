@@ -1,0 +1,629 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#18214A">
+<link rel="manifest" href="/static/manifest.json">
+<link rel="apple-touch-icon" href="/static/icon.svg">
+<title>PhonePad</title>
+<style nonce="__NONCE__">
+  /* Fonts are served by the laptop, so nothing loads from the internet */
+  @font-face { font-family: "Big Shoulders Display"; font-weight: 700; font-display: swap; src: url(/static/fonts/big-shoulders-display-latin-700-normal.woff2) format("woff2"); }
+  @font-face { font-family: "Big Shoulders Display"; font-weight: 800; font-display: swap; src: url(/static/fonts/big-shoulders-display-latin-800-normal.woff2) format("woff2"); }
+  @font-face { font-family: "Big Shoulders Display"; font-weight: 900; font-display: swap; src: url(/static/fonts/big-shoulders-display-latin-900-normal.woff2) format("woff2"); }
+  @font-face { font-family: "Barlow Semi Condensed"; font-weight: 500; font-display: swap; src: url(/static/fonts/barlow-semi-condensed-latin-500-normal.woff2) format("woff2"); }
+  @font-face { font-family: "Barlow Semi Condensed"; font-weight: 600; font-display: swap; src: url(/static/fonts/barlow-semi-condensed-latin-600-normal.woff2) format("woff2"); }
+
+  :root {
+    --navy: #18214A; --navy-2: #222D5E; --deep: #10173A;
+    --chalk: #EEF0E8; --dim: #8A93BC;
+    --kit: #F2C230; --kit-ink: #18214A;           /* per-player kit colour, set in JS */
+    --xa: #5DD07A; --xb: #F0604D; --xx: #4C9BF0; --xy: #F2C230;  /* Xbox button colours */
+    --live: #5BE38A;
+    --display: "Big Shoulders Display", "Arial Narrow", Impact, sans-serif;
+    --body: "Barlow Semi Condensed", "Arial Narrow", system-ui, sans-serif;
+    --scale: 1;
+    --btn: calc(min(20vh, 84px) * var(--scale));
+    --stick: calc(min(46vh, 190px) * var(--scale));
+    --mini: calc(min(25vh, 92px) * var(--scale));
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    height: 100%; overflow: hidden; background: var(--navy); color: var(--chalk);
+    font-family: var(--body); user-select: none; -webkit-user-select: none;
+    -webkit-touch-callout: none; touch-action: none; overscroll-behavior: none;
+  }
+  body::before {   /* jersey mesh */
+    content: ""; position: fixed; inset: 0; pointer-events: none;
+    background-image: radial-gradient(var(--navy-2) 1.2px, transparent 1.6px); background-size: 7px 7px;
+  }
+  button { font: inherit; color: inherit; background: none; border: 0; touch-action: none; }
+
+  .pad {
+    position: fixed; inset: 0; display: grid; gap: 6px;
+    grid-template-columns: 1fr minmax(196px, .8fr) 1fr; grid-template-rows: auto 1fr;
+    padding: max(8px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right))
+             max(8px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+  }
+
+  /* ---------- Shoulders ---------- */
+  .shoulders { display: flex; gap: 8px; }
+  .shoulders.right { justify-content: flex-end; }
+  .sh {
+    position: relative; overflow: hidden; min-width: 88px; height: 48px; padding: 0 16px;
+    font-family: var(--display); font-weight: 800; font-size: 22px; letter-spacing: .04em;
+    border: 2px solid color-mix(in srgb, var(--chalk) 32%, transparent);
+    border-radius: 10px 10px 20px 20px;
+  }
+  .sh.trigger { min-width: 104px; height: 54px; border-radius: 12px 12px 24px 24px; }
+  .sh .fill {   /* analog trigger level */
+    position: absolute; inset: 0; background: var(--kit); transform-origin: left;
+    transform: scaleX(var(--v, 0)); pointer-events: none;
+  }
+  .sh span { position: relative; }
+  .sh.on { color: var(--kit-ink); border-color: var(--kit); }
+  .sh.on:not(.trigger) { background: var(--kit); }
+
+  /* ---------- Centre column ---------- */
+  .top-mid { display: flex; justify-content: center; align-items: flex-start; gap: 8px; }
+  .status {
+    display: inline-flex; align-items: center; gap: 7px; height: 32px; padding: 0 12px; border-radius: 99px;
+    background: var(--deep); font-size: 13px; font-weight: 600; color: var(--dim); white-space: nowrap;
+  }
+  .status i { width: 8px; height: 8px; border-radius: 50%; background: #E2574C; }
+  .status.live i { background: var(--live); box-shadow: 0 0 0 4px color-mix(in srgb, var(--live) 25%, transparent); }
+  .gear { width: 32px; height: 32px; border-radius: 50%; background: var(--deep); color: var(--dim); font-size: 16px; touch-action: manipulation; }
+
+  .centre { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 8px; padding-bottom: 4px; }
+  .number {   /* the signature: a giant outlined jersey number behind the controls */
+    position: absolute; top: -4px; left: 50%; transform: translateX(-50%);
+    font-family: var(--display); font-weight: 900; line-height: .8; font-size: min(38vh, 22vw);
+    color: transparent; -webkit-text-stroke: 3px var(--kit); opacity: .45; pointer-events: none;
+  }
+  .row { position: relative; display: flex; gap: 8px; align-items: center; }
+  .pill {
+    height: 34px; min-width: 52px; padding: 0 12px; border-radius: 99px;
+    font-size: 13px; font-weight: 600; letter-spacing: .03em; background: var(--deep);
+    border: 2px solid color-mix(in srgb, var(--chalk) 22%, transparent);
+  }
+  .pill.small { height: 28px; min-width: 44px; font-size: 12px; }
+  .pill.guide { border-color: var(--kit); }
+  .pill.on { background: var(--chalk); color: var(--navy); border-color: var(--chalk); }
+
+  /* ---------- Sticks ---------- */
+  .zone { position: relative; touch-action: none; }
+  .left-zone { display: grid; place-items: center; }
+  .base, .knob { position: absolute; left: 0; top: 0; border-radius: 50%; pointer-events: none; will-change: transform; }
+  .base { width: var(--r); height: var(--r); border: 2px dashed color-mix(in srgb, var(--chalk) 32%, transparent); }
+  .knob {
+    width: calc(var(--r) * .46); height: calc(var(--r) * .46); border: 3px solid var(--kit);
+    background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--chalk) 22%, var(--navy-2)), var(--navy-2));
+  }
+  .zone.held .knob { background: var(--kit); }
+  .stick-big { position: absolute; inset: 0; --r: var(--stick); }
+  .stick-mini { width: var(--mini); height: var(--mini); --r: var(--mini); }
+  .hint { position: absolute; left: 50%; bottom: 2px; transform: translateX(-50%); font-size: 12px; color: var(--dim); letter-spacing: .05em; white-space: nowrap; pointer-events: none; }
+  .label { font-size: 11px; color: var(--dim); letter-spacing: .08em; text-align: center; margin-top: 3px; }
+
+  /* ---------- D-pad ---------- */
+  .dpad { position: relative; width: var(--d); height: var(--d); }
+  .dpad.big { --d: var(--stick); }
+  .dpad.mini { --d: var(--mini); }
+  .dpad i {
+    position: absolute; width: 34%; height: 34%; background: var(--deep);
+    border: 2px solid color-mix(in srgb, var(--chalk) 30%, transparent); pointer-events: none;
+  }
+  .dpad i[data-d="UP"]    { left: 33%; top: 0;   border-radius: 10px 10px 4px 4px; }
+  .dpad i[data-d="DOWN"]  { left: 33%; bottom: 0; border-radius: 4px 4px 10px 10px; }
+  .dpad i[data-d="LEFT"]  { top: 33%; left: 0;   border-radius: 10px 4px 4px 10px; }
+  .dpad i[data-d="RIGHT"] { top: 33%; right: 0;  border-radius: 4px 10px 10px 4px; }
+  .dpad::after { content: ""; position: absolute; left: 33.5%; top: 31%; width: 33%; height: 38%; background: var(--deep); pointer-events: none; }
+  .dpad i.on { background: var(--kit); border-color: var(--kit); }
+
+  /* Mover mode: the left zone shows a stick or a D-pad, the centre shows the other one */
+  body.mode-dpad .stick-big, body.mode-dpad .dpad.mini,
+  body:not(.mode-dpad) .dpad.big, body:not(.mode-dpad) .stick-mini.left { display: none; }
+
+  /* ---------- Face buttons ---------- */
+  .face { display: grid; place-items: center; }
+  .diamond { position: relative; width: calc(var(--btn) * 2.7); height: calc(var(--btn) * 2.7); touch-action: none; }
+  .fb {
+    position: absolute; width: var(--btn); height: var(--btn); border-radius: 50%;
+    transform: translate(-50%, -50%); display: grid; place-items: center; pointer-events: none;
+    border: 3px solid var(--c); background: var(--deep);
+    font-family: var(--display); font-weight: 900; font-size: calc(var(--btn) * .46); color: var(--c);
+  }
+  .fb[data-b="A"] { --c: var(--xa); left: 50%; top: 81.5%; }
+  .fb[data-b="B"] { --c: var(--xb); left: 81.5%; top: 50%; }
+  .fb[data-b="X"] { --c: var(--xx); left: 18.5%; top: 50%; }
+  .fb[data-b="Y"] { --c: var(--xy); left: 50%; top: 18.5%; }
+  .fb.on { background: var(--c); color: var(--deep); transform: translate(-50%, -50%) scale(.92); }
+
+  /* ---------- Sheets ---------- */
+  .sheet {
+    position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; overflow: auto;
+    background: color-mix(in srgb, var(--navy) 94%, black); padding: 20px; text-align: center; touch-action: auto;
+  }
+  .sheet[hidden] { display: none; }
+  .sheet h1 { font-family: var(--display); font-weight: 900; text-transform: uppercase; font-size: clamp(38px, 12vh, 72px); line-height: .9; }
+  .sheet h1 em { font-style: normal; color: var(--kit); }
+  .sheet p { color: var(--dim); font-size: 16px; margin: 10px auto 0; max-width: 36ch; }
+  .cta {
+    margin-top: 20px; font-family: var(--display); font-weight: 800; font-size: 24px; letter-spacing: .05em;
+    text-transform: uppercase; color: var(--kit-ink); background: var(--kit); border-radius: 99px; padding: 13px 34px; touch-action: manipulation;
+  }
+  :focus-visible { outline: 3px solid var(--chalk); outline-offset: 3px; }
+
+  .settings { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 28px; margin-top: 16px; text-align: left; max-width: 680px; }
+  .opt { display: flex; align-items: center; justify-content: space-between; gap: 16px; font-size: 16px; }
+  .opt small { display: block; color: var(--dim); font-size: 12.5px; }
+  .opt input { width: 22px; height: 22px; accent-color: var(--kit); flex: none; }
+  .seg { display: inline-flex; background: var(--deep); border-radius: 99px; padding: 3px; flex: none; }
+  .seg button { padding: 6px 12px; border-radius: 99px; font-size: 14px; font-weight: 600; color: var(--dim); touch-action: manipulation; }
+  .seg button[aria-pressed="true"] { background: var(--kit); color: var(--kit-ink); }
+
+  .code-input {
+    margin-top: 18px; width: 7.2em; padding: 8px 0 6px; text-align: center; letter-spacing: .28em; text-indent: .28em;
+    font-family: var(--display); font-weight: 800; font-size: 40px; color: var(--chalk);
+    background: var(--deep); border: 2px solid color-mix(in srgb, var(--chalk) 30%, transparent); border-radius: 14px;
+    user-select: text; -webkit-user-select: text; touch-action: auto;
+  }
+  .code-input:focus { border-color: var(--kit); outline: none; }
+  .code-input[hidden] { display: none; }
+  .err { color: #FF8A7A; min-height: 1.3em; }
+
+  #rotate { display: none; }
+  @media (orientation: portrait) { #rotate { display: grid; } }
+  .ios-haptic { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; left: -10px; }
+</style>
+</head>
+<body>
+
+<main class="pad">
+  <div class="shoulders">
+    <button class="sh trigger" data-trigger="lt"><div class="fill"></div><span>LT</span></button>
+    <button class="sh" data-b="LB"><span>LB</span></button>
+  </div>
+  <div class="top-mid">
+    <div class="status" id="status"><i></i><span id="statusText">Connecting</span></div>
+    <button class="gear" id="gear" aria-label="Settings">⚙</button>
+  </div>
+  <div class="shoulders right">
+    <button class="sh" data-b="RB"><span>RB</span></button>
+    <button class="sh trigger" data-trigger="rt"><div class="fill"></div><span>RT</span></button>
+  </div>
+
+  <div class="zone left-zone" id="leftZone">
+    <div class="zone stick-big" data-stick="l" data-floating><div class="base"></div><div class="knob"></div><div class="hint">Left stick</div></div>
+    <div class="zone dpad big"><i data-d="UP"></i><i data-d="DOWN"></i><i data-d="LEFT"></i><i data-d="RIGHT"></i></div>
+  </div>
+
+  <div class="centre">
+    <div class="number" id="number">P</div>
+    <div class="row">
+      <button class="pill" data-b="BACK">View</button>
+      <button class="pill guide" data-b="GUIDE">Home</button>
+      <button class="pill" data-b="START">Menu</button>
+    </div>
+    <div class="row">
+      <div>
+        <div class="zone dpad mini"><i data-d="UP"></i><i data-d="DOWN"></i><i data-d="LEFT"></i><i data-d="RIGHT"></i></div>
+        <div class="zone stick-mini left" data-stick="l"><div class="base"></div><div class="knob"></div></div>
+        <div class="label"><button class="pill small" data-b="LS">L3</button></div>
+      </div>
+      <div>
+        <div class="zone stick-mini" data-stick="r"><div class="base"></div><div class="knob"></div></div>
+        <div class="label"><button class="pill small" data-b="RS">R3</button></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="face">
+    <div class="diamond" id="face">
+      <div class="fb" data-b="Y">Y</div>
+      <div class="fb" data-b="X">X</div>
+      <div class="fb" data-b="B">B</div>
+      <div class="fb" data-b="A">A</div>
+    </div>
+  </div>
+</main>
+
+<label class="ios-haptic" aria-hidden="true"><input type="checkbox" switch tabindex="-1" id="hapticSwitch"></label>
+
+<section class="sheet" id="join">
+  <div>
+    <h1>Kick <em>off</em></h1>
+    <p id="joinText">Hold your phone sideways. Your laptop sees this phone as an Xbox controller.</p>
+    <input class="code-input" id="codeInput" hidden inputmode="numeric" autocomplete="one-time-code"
+           maxlength="6" pattern="[0-9]*" placeholder="000000" aria-label="Join code from the laptop">
+    <p class="err" id="joinError" role="alert"></p>
+    <button class="cta" id="joinBtn">Join the game</button>
+  </div>
+</section>
+
+<section class="sheet" id="message" hidden>
+  <div>
+    <h1>Can't <em>join</em></h1>
+    <p id="msgText"></p>
+    <button class="cta" id="retryBtn">Try again</button>
+  </div>
+</section>
+
+<section class="sheet" id="settings" hidden>
+  <div>
+    <h1>Settings</h1>
+    <div class="settings">
+      <div class="opt"><span>Left side<small>D-pad for fighting games, stick for everything else</small></span>
+        <span class="seg" data-opt="mover"><button data-v="stick">Stick</button><button data-v="dpad">D-pad</button></span></div>
+      <div class="opt"><span>Button size<small>Bigger buttons for bigger thumbs</small></span>
+        <span class="seg" data-opt="size"><button data-v="0.88">S</button><button data-v="1">M</button><button data-v="1.12">L</button></span></div>
+      <label class="opt"><span>Combo presses<small>Press between two face buttons to hit both, slide to change</small></span><input type="checkbox" data-opt="combo"></label>
+      <label class="opt"><span>Analog triggers<small>Drag down on LT or RT to press harder, for racing</small></span><input type="checkbox" data-opt="analog"></label>
+      <label class="opt"><span>Full stick presses RT<small>Push the left stick to the edge to sprint in FC</small></span><input type="checkbox" data-opt="edgeRT"></label>
+      <label class="opt"><span>Vibration<small>Buzz on presses and game rumble</small></span><input type="checkbox" data-opt="haptic"></label>
+    </div>
+    <button class="cta" id="closeSettings">Done</button>
+  </div>
+</section>
+
+<section class="sheet" id="rotate">
+  <div><h1>Turn <em>sideways</em></h1><p>The controller works in landscape. Rotate your phone, and turn off rotation lock if needed.</p></div>
+</section>
+
+<script nonce="__NONCE__">
+(() => {
+  "use strict";
+  // Bit order must match BUTTONS in server.py.
+  const BTN = ["A","B","X","Y","LB","RB","BACK","START","LS","RS","UP","DOWN","LEFT","RIGHT","GUIDE"];
+  const bit = (name) => 1 << BTN.indexOf(name);
+  const KITS = { 1: "#F2C230", 2: "#FF6B4A", 3: "#39C2A6", 4: "#B79CFF" };   // one colour per player
+  const $ = (s, el = document) => el.querySelector(s);
+  const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+
+  // ---------- Settings ----------
+  const opts = { mover: "stick", size: "1", combo: true, analog: false, edgeRT: false, haptic: true };
+  try { Object.assign(opts, JSON.parse(localStorage.getItem("phonepad") || "{}")); } catch (e) {}
+  function applyOpts() {
+    document.body.classList.toggle("mode-dpad", opts.mover === "dpad");
+    document.documentElement.style.setProperty("--scale", opts.size);
+    try { localStorage.setItem("phonepad", JSON.stringify(opts)); } catch (e) {}
+  }
+
+  // ---------- Haptics: vibrate() on Android, switch-toggle trick on iPhone (iOS 18 to 26.4) ----------
+  const hapticSwitch = $("#hapticSwitch").parentElement;
+  function buzz(ms = 8) {
+    if (!opts.haptic) return;
+    if (navigator.vibrate) navigator.vibrate(ms);
+    else hapticSwitch.click();
+  }
+
+  // ---------- Input state ----------
+  // Every control owns a "source"; the final button mask is the OR of all sources,
+  // so a button held by two fingers is only released when both let go.
+  const sources = new Map();
+  const axes = { lx: 0, ly: 0, rx: 0, ry: 0 };
+  const trig = { lt: 0, rt: 0, edgeRT: 0 };
+  let buttons = 0;
+
+  function setSource(key, mask) {
+    const prev = sources.get(key) || 0;
+    if (prev === mask) return;
+    if (mask) sources.set(key, mask); else sources.delete(key);
+    let b = 0;
+    for (const m of sources.values()) b |= m;
+    if (b & ~buttons) buzz();              // something new got pressed
+    buttons = b;
+    send();
+  }
+
+  // ---------- Connection: 12-byte binary packet per change ----------
+  const pkt = new DataView(new ArrayBuffer(12));
+  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  const i16 = (v) => Math.round(clamp(v, -1, 1) * 32767);
+  let ws = null, wanted = false, authed = false, lastSend = 0, pingAt = 0, rtt = null, player = 0;
+
+  // ---------- Joining: the QR code carries a secret room key after the #, which never
+  // reaches server logs. Without it, the player types the 6-digit code shown on the laptop.
+  const store = { get() { try { return sessionStorage.getItem("phonepad-k"); } catch (e) { return null; } },
+                  set(v) { try { v ? sessionStorage.setItem("phonepad-k", v) : sessionStorage.removeItem("phonepad-k"); } catch (e) {} } };
+  let roomKey = new URLSearchParams(location.hash.slice(1)).get("k") || store.get();
+  let joinCode = null;
+  if (location.hash) history.replaceState(null, "", location.pathname);   // keep the key out of history
+  store.set(roomKey);
+
+  function showJoin(error) {
+    const needCode = !roomKey;
+    $("#codeInput").hidden = !needCode;
+    $("#joinText").textContent = needCode
+      ? "Type the 6-digit join code shown on the laptop, then hold your phone sideways."
+      : "Hold your phone sideways. Your laptop sees this phone as an Xbox controller.";
+    $("#joinError").textContent = error || "";
+    $("#join").hidden = false;
+  }
+  function showMessage(text) {
+    $("#msgText").textContent = text;
+    $("#message").hidden = false;
+  }
+
+  function send() {
+    if (!ws || ws.readyState !== 1 || !authed) return;
+    pkt.setUint16(0, buttons, true);
+    pkt.setInt16(2, i16(axes.lx), true);
+    pkt.setInt16(4, i16(-axes.ly), true);   // screen y points down, Xbox y points up
+    pkt.setInt16(6, i16(axes.rx), true);
+    pkt.setInt16(8, i16(-axes.ry), true);
+    pkt.setUint8(10, Math.round(trig.lt * 255));
+    pkt.setUint8(11, Math.round(Math.max(trig.rt, trig.edgeRT) * 255));
+    ws.send(pkt.buffer);
+    lastSend = performance.now();
+  }
+
+  // Resending every 100 ms keeps the phone's Wi-Fi radio awake (no power-save lag spikes)
+  // and tells the laptop we're alive. If it stops, the laptop lets go of everything.
+  setInterval(() => {
+    const now = performance.now();
+    if (now - lastSend >= 90) send();
+    if (authed && ws.readyState === 1 && now - pingAt > 2000) { pingAt = now; ws.send(JSON.stringify({ t: "ping", rtt })); }
+  }, 100);
+
+  function setStatus(text, live) {
+    $("#statusText").textContent = text;
+    $("#status").classList.toggle("live", !!live);
+  }
+  function setPlayer(n) {
+    player = n;
+    $("#number").textContent = n;
+    document.documentElement.style.setProperty("--kit", KITS[n] || KITS[1]);
+  }
+
+  function connect() {
+    wanted = true;
+    setStatus("Connecting", false);
+    ws = new WebSocket(`ws://${location.host}/ws`);
+    ws.binaryType = "arraybuffer";
+    ws.onopen = () => ws.send(JSON.stringify(joinCode ? { t: "auth", code: joinCode } : { t: "auth", k: roomKey }));
+    ws.onmessage = (ev) => {
+      const m = JSON.parse(ev.data);
+      if (m.t === "hello") {
+        authed = true; joinCode = null;
+        roomKey = m.k; store.set(roomKey);   // lets this phone reconnect without the code
+        send();
+      }
+      if (m.t === "hello" || m.t === "player") {
+        setPlayer(m.player);
+        setStatus(`Player ${m.player}`, true);
+        if (m.t === "hello") buzz(30);
+      } else if (m.t === "pong") {
+        rtt = Math.round(performance.now() - pingAt);
+        setStatus(`Player ${player} · ${rtt} ms`, true);
+      } else if (m.t === "rumble") {
+        if (Math.max(m.large, m.small) > 20) buzz(Math.min(250, 40 + Math.max(m.large, m.small)));
+      } else if (m.t === "denied") {
+        wanted = false;
+        if (m.reason === "key") { roomKey = null; store.set(null); }
+        if (["key", "code", "wait"].includes(m.reason)) showJoin(m.msg);
+        else showMessage(m.msg);
+      }
+    };
+    ws.onclose = (ev) => {
+      authed = false;
+      releaseAll();
+      if (ev.code === 4004) { wanted = false; showMessage("The host removed this phone from the game."); }
+      setStatus(wanted ? "Reconnecting" : "Not connected", false);
+      if (wanted) setTimeout(connect, ev.code === 4005 ? 200 : 800);
+    };
+  }
+
+  // Chrome on Android delivers pointerrawupdate sooner than pointermove.
+  const MOVE = "onpointerrawupdate" in window ? "pointerrawupdate" : "pointermove";
+
+  // ---------- Simple hold buttons (shoulders, pills) ----------
+  function bindHold(el, onDown, onUp) {
+    el.addEventListener("pointerdown", (e) => {
+      e.preventDefault(); el.setPointerCapture(e.pointerId);
+      el.classList.add("on"); onDown(e);
+    });
+    const up = () => { if (el.classList.contains("on")) { el.classList.remove("on"); onUp(); } };
+    ["pointerup", "pointercancel", "lostpointercapture"].forEach((t) => el.addEventListener(t, up));
+    return up;
+  }
+  $$("button[data-b]").forEach((el) => {
+    const key = "btn-" + el.dataset.b, mask = bit(el.dataset.b);
+    bindHold(el, () => setSource(key, mask), () => setSource(key, 0));
+  });
+
+  // ---------- Triggers: full press on tap, or analog by dragging down ----------
+  $$("[data-trigger]").forEach((el) => {
+    const t = el.dataset.trigger;
+    let startY = 0;
+    const show = () => el.style.setProperty("--v", trig[t]);
+    const set = (v) => { if (v !== trig[t]) { trig[t] = v; show(); send(); } };
+    bindHold(el, (e) => { startY = e.clientY; buzz(); set(opts.analog ? 0.35 : 1); }, () => set(0));
+    el.addEventListener(MOVE, (e) => {
+      if (!opts.analog || !el.classList.contains("on")) return;
+      // 35% on touch, rising to 100% after a 70 px drag down
+      const level = clamp(0.35 + (e.clientY - startY) / 70 * 0.65, 0.35, 1);
+      set(Math.round(level * 1000) / 1000);
+    });
+  });
+
+  // ---------- Sticks ----------
+  function bindStick(zone) {
+    const isLeft = zone.dataset.stick === "l";
+    const ax = isLeft ? "lx" : "rx", ay = isLeft ? "ly" : "ry";
+    const floating = zone.hasAttribute("data-floating");
+    const base = $(".base", zone), knob = $(".knob", zone);
+    let id = null, rect, R, ox, oy, edge = false;
+
+    function draw(kx, ky) {
+      const bw = base.offsetWidth, kw = knob.offsetWidth;
+      base.style.transform = `translate3d(${ox - bw / 2}px, ${oy - bw / 2}px, 0)`;
+      knob.style.transform = `translate3d(${kx - kw / 2}px, ${ky - kw / 2}px, 0)`;
+    }
+    function home() {
+      rect = zone.getBoundingClientRect(); ox = rect.width / 2; oy = rect.height / 2; draw(ox, oy);
+    }
+    function move(e) {
+      if (e.pointerId !== id) return;
+      let dx = e.clientX - rect.left - ox, dy = e.clientY - rect.top - oy;
+      const d = Math.hypot(dx, dy);
+      if (d > R) { dx *= R / d; dy *= R / d; }
+      draw(ox + dx, oy + dy);
+      const mag = Math.min(d / R, 1);
+      const scale = mag < 0.08 ? 0 : (mag - 0.08) / 0.92 / (mag || 1);   // dead zone, rescaled
+      axes[ax] = dx / R * scale;
+      axes[ay] = dy / R * scale;
+      if (isLeft) {
+        const onEdge = opts.edgeRT && mag > 0.95;
+        if (onEdge !== edge) { edge = onEdge; trig.edgeRT = onEdge ? 1 : 0; if (onEdge) buzz(6); }
+      }
+      send();
+    }
+    function end(e) {
+      if (e.pointerId !== id) return;
+      id = null; axes[ax] = 0; axes[ay] = 0;
+      if (isLeft) { edge = false; trig.edgeRT = 0; }
+      zone.classList.remove("held"); home(); send();
+    }
+    zone.addEventListener("pointerdown", (e) => {
+      if (id !== null) return;
+      e.preventDefault(); id = e.pointerId; zone.setPointerCapture(id);
+      rect = zone.getBoundingClientRect(); R = base.offsetWidth / 2;
+      if (floating) { ox = e.clientX - rect.left; oy = e.clientY - rect.top; }
+      zone.classList.add("held"); move(e);
+    });
+    zone.addEventListener(MOVE, move);
+    zone.addEventListener("pointerup", end);
+    zone.addEventListener("pointercancel", end);
+    return { home, reset() { id = null; edge = false; zone.classList.remove("held"); home(); } };
+  }
+
+  // ---------- D-pad: 8-way with slide, from the angle around its centre ----------
+  const DIRS = [bit("RIGHT"), bit("RIGHT") | bit("DOWN"), bit("DOWN"), bit("DOWN") | bit("LEFT"),
+                bit("LEFT"), bit("LEFT") | bit("UP"), bit("UP"), bit("UP") | bit("RIGHT")];
+  function bindDpad(pad, key) {
+    const arms = $$("i", pad);
+    let id = null, rect;
+    function update(e) {
+      if (e.pointerId !== id) return;
+      const dx = e.clientX - rect.left - rect.width / 2, dy = e.clientY - rect.top - rect.height / 2;
+      let mask = 0;
+      if (Math.hypot(dx, dy) > rect.width * 0.1) {
+        const sector = Math.round(Math.atan2(dy, dx) / (Math.PI / 4));
+        mask = DIRS[(sector + 8) % 8];
+      }
+      arms.forEach((a) => a.classList.toggle("on", !!(mask & bit(a.dataset.d))));
+      setSource(key, mask);
+    }
+    function end(e) {
+      if (e.pointerId !== id) return;
+      id = null; arms.forEach((a) => a.classList.remove("on")); setSource(key, 0);
+    }
+    pad.addEventListener("pointerdown", (e) => {
+      if (id !== null) return;
+      e.preventDefault(); id = e.pointerId; pad.setPointerCapture(id);
+      rect = pad.getBoundingClientRect(); update(e);
+    });
+    pad.addEventListener(MOVE, update);
+    pad.addEventListener("pointerup", end);
+    pad.addEventListener("pointercancel", end);
+    return { reset() { id = null; } };
+  }
+
+  // ---------- Face buttons: one shared zone, so thumbs can slide and chord ----------
+  function bindFace(zone) {
+    const btns = $$(".fb", zone).map((el) => ({ el, mask: bit(el.dataset.b) }));
+    const touches = new Map();   // pointerId -> mask
+    let geo;
+    function measure() {
+      const z = zone.getBoundingClientRect();
+      // offsetLeft/Top are the button centres (they're translated -50%), unaffected by the press scale
+      geo = btns.map((b) => ({ x: b.el.offsetLeft, y: b.el.offsetTop, r: b.el.offsetWidth / 2, b }));
+      geo.zone = z;
+    }
+    function hit(e) {
+      const x = e.clientX - geo.zone.left, y = e.clientY - geo.zone.top;
+      const d = geo.map((g) => ({ g, d: Math.hypot(x - g.x, y - g.y) / g.r })).sort((a, b) => a.d - b.d);
+      if (d[0].d <= 1.0) return d[0].g.b.mask;                                    // on a button
+      if (opts.combo && d[1].d <= 1.45) return d[0].g.b.mask | d[1].g.b.mask;     // between two: both
+      return d[0].d <= 1.6 ? d[0].g.b.mask : 0;                                   // near one
+    }
+    function sync() {
+      let all = 0;
+      for (const m of touches.values()) all |= m;
+      btns.forEach((b) => b.el.classList.toggle("on", !!(all & b.mask)));
+    }
+    zone.addEventListener("pointerdown", (e) => {
+      e.preventDefault(); zone.setPointerCapture(e.pointerId);
+      measure();
+      const m = hit(e); touches.set(e.pointerId, m); setSource("face" + e.pointerId, m); sync();
+    });
+    zone.addEventListener(MOVE, (e) => {
+      if (!touches.has(e.pointerId) || !opts.combo) return;
+      const m = hit(e);
+      if (m !== touches.get(e.pointerId)) { touches.set(e.pointerId, m); setSource("face" + e.pointerId, m); sync(); }
+    });
+    const end = (e) => { if (touches.delete(e.pointerId)) { setSource("face" + e.pointerId, 0); sync(); } };
+    zone.addEventListener("pointerup", end);
+    zone.addEventListener("pointercancel", end);
+    return { reset() { touches.clear(); } };
+  }
+
+  const sticks = $$("[data-stick]").map(bindStick);
+  const controls = [...sticks, ...$$(".dpad").map((p, i) => bindDpad(p, "dpad" + i)), bindFace($("#face"))];
+  const rehome = () => requestAnimationFrame(() => sticks.forEach((s) => s.home()));
+
+  // ---------- Release everything when the page is hidden ----------
+  function releaseAll() {
+    controls.forEach((c) => c.reset());
+    sources.clear(); buttons = 0;
+    Object.keys(axes).forEach((k) => (axes[k] = 0));
+    trig.lt = trig.rt = trig.edgeRT = 0;
+    $$(".on").forEach((el) => el.classList.remove("on"));
+    $$("[data-trigger]").forEach((el) => el.style.setProperty("--v", 0));
+    send();
+  }
+  document.addEventListener("visibilitychange", () => { if (document.hidden) releaseAll(); });
+
+  // ---------- Sheets ----------
+  $("#codeInput").addEventListener("input", (e) => { e.target.value = e.target.value.replace(/\D/g, "").slice(0, 6); });
+  $("#joinBtn").addEventListener("click", async () => {
+    if (!roomKey) {
+      const code = $("#codeInput").value;
+      if (code.length !== 6) { showJoin("Enter all 6 digits."); return; }
+      joinCode = code;
+    }
+    try { await document.documentElement.requestFullscreen({ navigationUI: "hide" }); } catch (e) {}
+    try { await screen.orientation.lock("landscape"); } catch (e) {}
+    try { await navigator.wakeLock.request("screen"); } catch (e) {}
+    $("#join").hidden = true; rehome(); connect();
+  });
+  $("#retryBtn").addEventListener("click", () => { $("#message").hidden = true; if (roomKey) connect(); else showJoin(); });
+
+  function renderSettings() {
+    $$("[data-opt]").forEach((el) => {
+      const k = el.dataset.opt;
+      if (el.type === "checkbox") el.checked = !!opts[k];
+      else $$("button", el).forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v === String(opts[k]))));
+    });
+  }
+  $$(".seg").forEach((seg) => seg.addEventListener("click", (e) => {
+    const b = e.target.closest("button"); if (!b) return;
+    opts[seg.dataset.opt] = b.dataset.v; applyOpts(); renderSettings();
+  }));
+  $$("input[data-opt]").forEach((el) => el.addEventListener("change", () => { opts[el.dataset.opt] = el.checked; applyOpts(); }));
+  $("#gear").addEventListener("click", () => { releaseAll(); renderSettings(); $("#settings").hidden = false; });
+  $("#closeSettings").addEventListener("click", () => { $("#settings").hidden = true; rehome(); });
+
+  addEventListener("resize", rehome);
+  addEventListener("contextmenu", (e) => e.preventDefault());
+  document.addEventListener("gesturestart", (e) => e.preventDefault());
+  applyOpts(); rehome(); showJoin();
+})();
+</script>
+</body>
+</html>

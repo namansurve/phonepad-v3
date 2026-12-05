@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PhonePad</title>
+<link rel="icon" href="/static/icon.svg">
+<style nonce="__NONCE__">
+  @font-face { font-family: "Big Shoulders Display"; font-weight: 800; src: url(/static/fonts/big-shoulders-display-latin-800-normal.woff2) format("woff2"); }
+  @font-face { font-family: "Big Shoulders Display"; font-weight: 900; src: url(/static/fonts/big-shoulders-display-latin-900-normal.woff2) format("woff2"); }
+  @font-face { font-family: "Barlow Semi Condensed"; font-weight: 500; src: url(/static/fonts/barlow-semi-condensed-latin-500-normal.woff2) format("woff2"); }
+  @font-face { font-family: "Barlow Semi Condensed"; font-weight: 600; src: url(/static/fonts/barlow-semi-condensed-latin-600-normal.woff2) format("woff2"); }
+  :root {
+    --navy: #18214A; --navy-2: #222D5E; --deep: #10173A; --line: #2C3870;
+    --chalk: #EEF0E8; --dim: #8A93BC; --warn: #FFB547; --bad: #FF8A7A; --live: #5BE38A;
+    --display: "Big Shoulders Display", "Arial Narrow", Impact, sans-serif;
+    --body: "Barlow Semi Condensed", "Segoe UI", system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    background: var(--navy); color: var(--chalk); font-family: var(--body); font-size: 15px;
+    background-image: radial-gradient(var(--navy-2) 1.2px, transparent 1.6px); background-size: 7px 7px;
+    display: flex; flex-direction: column; min-height: 100vh; user-select: none;
+  }
+  button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; white-space: nowrap; }
+  :focus-visible { outline: 3px solid var(--chalk); outline-offset: 2px; }
+
+  header { display: flex; align-items: baseline; gap: 12px; padding: 18px 28px 0; }
+  .wordmark { font-family: var(--display); font-weight: 900; font-size: 30px; letter-spacing: .02em; text-transform: uppercase; }
+  .wordmark em { font-style: normal; color: #F2C230; }
+  .ver { color: var(--dim); font-size: 13px; }
+  .pill { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 99px; background: var(--deep); color: var(--dim); font-weight: 600; font-size: 13px; }
+  .pill i { width: 8px; height: 8px; border-radius: 50%; background: var(--live); }
+  .pill.off i { background: var(--bad); }
+
+  .banner { margin: 14px 28px 0; padding: 12px 16px; border-radius: 12px; background: color-mix(in srgb, var(--warn) 16%, var(--deep)); border: 1px solid color-mix(in srgb, var(--warn) 50%, transparent); display: flex; gap: 14px; align-items: center; }
+  .banner[hidden] { display: none; }
+  .banner p { flex: 1; }
+  .banner strong { color: var(--warn); }
+  .banner.update { background: color-mix(in srgb, var(--live) 12%, var(--deep)); border-color: color-mix(in srgb, var(--live) 45%, transparent); }
+
+  main { flex: 1; display: flex; gap: 22px; padding: 18px 28px; min-height: 0; }
+  .card { background: var(--deep); border: 1px solid var(--line); border-radius: 20px; padding: 20px; }
+
+  /* Join card */
+  .join { width: 300px; flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 8px; }
+  .qr { width: 180px; height: 180px; background: var(--chalk); border-radius: 14px; padding: 10px; }
+  .qr svg { width: 100%; height: 100%; display: block; }
+  .qr.locked { opacity: .25; }
+  .label { font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: var(--dim); font-weight: 600; }
+  .code { font-family: var(--display); font-weight: 900; font-size: 44px; letter-spacing: .12em; line-height: 1; }
+  .addr { font-size: 14px; color: var(--dim); }
+  .addr b { color: var(--chalk); font-weight: 600; }
+  select { font: inherit; color: var(--chalk); background: var(--navy); border: 1px solid var(--line); border-radius: 8px; padding: 4px 8px; }
+
+  /* Players */
+  .players { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+  .players h2 { font-family: var(--display); font-weight: 800; font-size: 22px; text-transform: uppercase; letter-spacing: .04em; }
+  .slots { flex: 1; display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-top: 14px; }
+  .slot { position: relative; border-radius: 16px; border: 2px dashed var(--line); padding: 14px 16px; display: flex; flex-direction: column; justify-content: space-between; min-height: 112px; }
+  .slot .num { font-family: var(--display); font-weight: 900; font-size: 46px; line-height: .85; color: transparent; -webkit-text-stroke: 2px var(--line); }
+  .slot .who { font-weight: 600; font-size: 16px; }
+  .slot .meta { color: var(--dim); font-size: 13px; }
+  .slot.on { border-style: solid; border-color: var(--k); background: color-mix(in srgb, var(--k) 10%, var(--deep)); }
+  .slot.on .num { -webkit-text-stroke-color: var(--k); }
+  .slot .remove { position: absolute; top: 12px; right: 12px; padding: 5px 10px; border-radius: 99px; font-size: 13px; font-weight: 600; color: var(--dim); border: 1px solid var(--line); }
+  .slot .remove:hover { color: var(--bad); border-color: var(--bad); }
+  .lag-good { color: var(--live); } .lag-ok { color: var(--warn); } .lag-bad { color: var(--bad); }
+  .hint { margin-top: 12px; color: var(--dim); font-size: 13px; }
+
+  /* Bottom bar */
+  footer { display: flex; align-items: center; gap: 22px; padding: 14px 28px 20px; border-top: 1px solid var(--line); }
+  .group { display: flex; align-items: center; gap: 10px; }
+  .seg { display: inline-flex; background: var(--deep); border-radius: 99px; padding: 3px; border: 1px solid var(--line); }
+  .seg button { padding: 7px 16px; border-radius: 99px; font-weight: 600; color: var(--dim); }
+  .seg button[aria-pressed="true"] { background: #F2C230; color: var(--navy); }
+  .toggle { display: inline-flex; align-items: center; gap: 10px; font-weight: 600; }
+  .toggle .track { width: 42px; height: 24px; border-radius: 99px; background: var(--line); position: relative; transition: background .15s; }
+  .toggle .track::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: var(--chalk); transition: transform .2s cubic-bezier(.16,1,.3,1); }
+  .toggle[aria-checked="true"] .track { background: #F2C230; }
+  .toggle[aria-checked="true"] .track::after { transform: translateX(18px); }
+  .btn { padding: 8px 16px; border-radius: 99px; border: 1px solid var(--line); font-weight: 600; }
+  .btn:hover { border-color: var(--chalk); }
+  .btn.primary { background: #F2C230; color: var(--navy); border-color: #F2C230; }
+  .spacer { flex: 1; }
+  .note { color: var(--dim); font-size: 13px; }
+
+  .gate { position: fixed; inset: 0; display: grid; place-items: center; text-align: center; background: var(--navy); padding: 30px; }
+  .gate[hidden] { display: none; }
+  .gate h1 { font-family: var(--display); font-weight: 900; font-size: 44px; text-transform: uppercase; }
+  .gate p { color: var(--dim); margin-top: 8px; }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<header>
+  <span class="wordmark">Phone<em>Pad</em></span>
+  <span class="ver" id="ver"></span>
+  <span class="pill" id="live"><i></i><span id="liveText">Running</span></span>
+</header>
+
+<div class="banner" id="driverBanner" hidden>
+  <p><strong>The controller driver isn't working.</strong> Phones can't become Xbox controllers until ViGEmBus is installed. Keyboard mode still works.</p>
+  <button class="btn primary" id="installDriver">Install driver</button>
+  <button class="btn" id="recheck">Check again</button>
+</div>
+
+<div class="banner update" id="updateBanner" hidden role="status">
+  <p id="updateText"></p>
+  <button class="btn primary" id="updateNow">Update now</button>
+  <button class="btn" id="updateLater">Later</button>
+</div>
+
+<main>
+  <section class="card join" aria-label="How phones join">
+    <div class="label">Scan with the phone camera</div>
+    <div class="qr" id="qr" role="img" aria-label="QR code for phones to join"></div>
+    <div class="label">Or type the address, then this code</div>
+    <div class="addr"><span id="addr"></span> <select id="network" aria-label="Network phones are on" hidden></select></div>
+    <div class="code" id="code">--- ---</div>
+  </section>
+
+  <section class="players" aria-label="Players">
+    <h2>Players</h2>
+    <div class="slots" id="slots"></div>
+    <p class="hint" id="hint">Each phone shows the player number Windows gave it. No real controller plugged in? The first phone is Player 1.</p>
+  </section>
+</main>
+
+<footer>
+  <div class="group">
+    <span class="label">Mode</span>
+    <span class="seg" id="mode"><button data-v="xbox">Xbox controller</button><button data-v="keyboard">Keyboard</button></span>
+  </div>
+  <button class="toggle" id="lock" role="switch" aria-checked="false"><span class="track"></span><span>Lock room</span></button>
+  <button class="btn" id="newcode">New code</button>
+  <span class="spacer"></span>
+  <span class="note" id="note">New code signs out nobody, it just stops the old one working.</span>
+</footer>
+
+<section class="gate" id="gate" hidden>
+  <div><h1>Open from PhonePad</h1><p>For safety, the control room only opens from the PhonePad app or its tray icon on this PC.</p></div>
+</section>
+
+<script nonce="__NONCE__">
+(() => {
+  "use strict";
+  const KITS = ["#F2C230", "#FF6B4A", "#39C2A6", "#B79CFF"];   // index = player number - 1
+  const $ = (s) => document.querySelector(s);
+
+  // The host key arrives after the # (never sent in a URL to the server), then lives in this tab only.
+  let hk = new URLSearchParams(location.hash.slice(1)).get("hk");
+  try { if (hk) sessionStorage.setItem("phonepad-hk", hk); else hk = sessionStorage.getItem("phonepad-hk"); } catch (e) {}
+  if (location.hash) history.replaceState(null, "", location.pathname);
+  if (!hk) { $("#gate").hidden = false; return; }
+
+  let state = null, network = 0, failures = 0;
+
+  async function call(path, body) {
+    const res = await fetch(path, body === undefined
+      ? { headers: { "X-PhonePad-Key": hk }, cache: "no-store" }
+      : { method: "POST", headers: { "X-PhonePad-Key": hk, "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    if (res.status === 403) { $("#gate").hidden = false; throw new Error("forbidden"); }
+    const data = await res.json();
+    if (data.error) alertNote(data.error);
+    else if (data.mode) render(data);
+    return data;
+  }
+  function alertNote(text) { $("#note").textContent = text; }
+
+  function el(tag, cls, text) {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text !== undefined) e.textContent = text;   // textContent, never innerHTML, for anything from phones
+    return e;
+  }
+
+  function render(s) {
+    state = s;
+    $("#ver").textContent = "v" + s.version;
+    const a = s.addresses[Math.min(network, s.addresses.length - 1)];
+    // The QR SVG is generated on this PC from our own URL.
+    if ($("#qr").dataset.url !== a.url) { $("#qr").innerHTML = a.qr; $("#qr").dataset.url = a.url; }
+    $("#qr").classList.toggle("locked", s.locked);
+    $("#addr").replaceChildren(el("b", "", s.addresses.length > 1 ? `Port ${s.port} on` : `${a.ip}:${s.port}`));
+    $("#code").textContent = s.locked ? "Locked" : `${s.code.slice(0, 3)} ${s.code.slice(3)}`;
+
+    const sel = $("#network");
+    sel.hidden = s.addresses.length < 2;
+    if (sel.options.length !== s.addresses.length) {
+      sel.replaceChildren(...s.addresses.map((x, i) => { const o = el("option", "", x.ip); o.value = i; return o; }));
+      sel.value = network;
+    }
+
+    $("#driverBanner").hidden = !(s.mode === "xbox" && s.driver === false);
+    $("#installDriver").hidden = !s.canInstallDriver;
+    renderUpdate(s.update);
+    document.querySelectorAll("#mode button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v === s.mode)));
+    $("#lock").setAttribute("aria-checked", String(s.locked));
+
+    const slots = [];
+    for (let i = 0; i < s.max; i++) {
+      const p = s.players[i];
+      const slot = el("div", "slot" + (p ? " on" : ""));
+      if (p) {
+        slot.style.setProperty("--k", KITS[p.number - 1] || KITS[0]);
+        slot.append(el("div", "num", String(p.number)));
+        const info = el("div");
+        info.append(el("div", "who", p.device));
+        const meta = el("div", "meta", `${p.ip} · `);
+        const lag = p.rtt == null ? el("span", "", "measuring") :
+          el("span", p.rtt < 25 ? "lag-good" : p.rtt < 60 ? "lag-ok" : "lag-bad", `${p.rtt} ms`);
+        meta.append(lag);
+        info.append(meta);
+        slot.append(info);
+        const rm = el("button", "remove", "Remove");
+        rm.addEventListener("click", () => call("/api/kick", { id: p.id }));
+        slot.append(rm);
+      } else {
+        slot.append(el("div", "num", "+"));
+        slot.append(el("div", "meta", s.locked ? "Room locked" : "Open slot, scan to join"));
+      }
+      slots.push(slot);
+    }
+    $("#slots").replaceChildren(...slots);
+    $("#hint").textContent = s.mode === "keyboard"
+      ? "Keyboard mode: one phone presses keys on this PC. Click into the game window before playing."
+      : "Each phone shows the player number Windows gave it. No real controller plugged in? The first phone is Player 1.";
+  }
+
+  // Updates: PhonePad checks GitHub for a newer release. Nothing changes until "Update now".
+  function renderUpdate(u) {
+    const show = !!u && u.state !== "later";
+    $("#updateBanner").hidden = !show;
+    if (!show) return;
+    const busy = u.state === "downloading" || u.state === "installing";
+    const text = {
+      available: `PhonePad ${u.version} is available. Updating takes about a minute and keeps your settings.`,
+      downloading: `Downloading PhonePad ${u.version} and checking it's the genuine file...`,
+      installing: `Installing PhonePad ${u.version}. Windows may ask for permission. PhonePad restarts by itself.`,
+      failed: `The update didn't finish: ${u.error || "unknown problem"}. Nothing was changed.`,
+    }[u.state] || "";
+    $("#updateText").textContent = text;
+    $("#updateNow").hidden = busy;
+    $("#updateLater").hidden = busy;
+    $("#updateNow").textContent = u.state === "failed" ? "Try again" : "Update now";
+  }
+  $("#updateNow").addEventListener("click", () => call("/api/update", {}));
+  $("#updateLater").addEventListener("click", () => call("/api/update-later", {}));
+
+  async function poll() {
+    try { await call("/api/state"); failures = 0; $("#live").classList.remove("off"); $("#liveText").textContent = "Running"; }
+    catch (e) { if (++failures > 2) { $("#live").classList.add("off"); $("#liveText").textContent = "PhonePad stopped"; } }
+    setTimeout(poll, 1000);
+  }
+
+  $("#mode").addEventListener("click", (e) => {
+    const b = e.target.closest("button");
+    if (b && state && b.dataset.v !== state.mode) { alertNote("Switching mode. Phones reconnect by themselves."); call("/api/mode", { mode: b.dataset.v }); }
+  });
+  $("#lock").addEventListener("click", () => {
+    const locked = !(state && state.locked);
+    call("/api/lock", { locked });
+    alertNote(locked ? "Locked. Players in the game stay, nobody new can join." : "Unlocked. Phones can join again.");
+  });
+  $("#newcode").addEventListener("click", () => { call("/api/newcode", {}); alertNote("New code made. The old QR code and code no longer work."); });
+  $("#network").addEventListener("change", (e) => { network = +e.target.value; render(state); });
+  $("#installDriver").addEventListener("click", () => { call("/api/driver", {}); alertNote("Follow the driver installer, then click Check again."); });
+  $("#recheck").addEventListener("click", () => call("/api/recheck", {}));
+
+  poll();
+})();
+</script>
+</body>
+</html>
