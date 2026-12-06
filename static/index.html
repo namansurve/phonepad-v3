@@ -146,7 +146,7 @@
   /* ---------- Sheets ---------- */
   .sheet {
     position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; overflow: auto;
-    background: color-mix(in srgb, var(--navy) 94%, black); padding: 20px; text-align: center; touch-action: auto;
+    background: color-mix(in srgb, var(--navy) 94%, black); padding: 20px; text-align: center; touch-action: pan-x pan-y;   /* scroll yes, zoom no */
   }
   .sheet[hidden] { display: none; }
   .sheet h1 { font-family: var(--display); font-weight: 900; text-transform: uppercase; font-size: clamp(38px, 12vh, 72px); line-height: .9; }
@@ -170,7 +170,7 @@
     margin-top: 18px; width: 7.2em; padding: 8px 0 6px; text-align: center; letter-spacing: .28em; text-indent: .28em;
     font-family: var(--display); font-weight: 800; font-size: 40px; color: var(--chalk);
     background: var(--deep); border: 2px solid color-mix(in srgb, var(--chalk) 30%, transparent); border-radius: 14px;
-    user-select: text; -webkit-user-select: text; touch-action: auto;
+    user-select: text; -webkit-user-select: text; touch-action: manipulation;
   }
   .code-input:focus { border-color: var(--kit); outline: none; }
   .code-input[hidden] { display: none; }
@@ -621,7 +621,40 @@
 
   addEventListener("resize", rehome);
   addEventListener("contextmenu", (e) => e.preventDefault());
-  document.addEventListener("gesturestart", (e) => e.preventDefault());
+  // ----- No zooming, ever (iPhone) -----
+  // Safari ignores user-scalable=no and can still zoom on a fast double tap, e.g. while
+  // mashing a button. The controller works on pointer events, so cancelling the browser's
+  // own touch handling on the pad blocks zoom, the magnifier and text selection without
+  // touching any input. The gear button keeps its tap.
+  const padRoot = $("main.pad");
+  padRoot.addEventListener("touchstart", (e) => {
+    if (!e.target.closest(".gear")) e.preventDefault();
+  }, { passive: false });
+  padRoot.addEventListener("touchend", (e) => {
+    if (!e.target.closest(".gear")) e.preventDefault();
+  }, { passive: false });
+  // On the sheets (join, settings), block only the double tap so scrolling and taps still work.
+  let lastTap = 0;
+  document.addEventListener("touchend", (e) => {
+    if (padRoot.contains(e.target) || e.target.closest("input")) return;
+    const now = e.timeStamp;
+    if (now - lastTap < 350) e.preventDefault();
+    lastTap = now;
+  }, { passive: false });
+  ["gesturestart", "gesturechange", "dblclick"].forEach((t) =>
+    document.addEventListener(t, (e) => e.preventDefault(), { passive: false }));
+  // Safety net: if the page ever ends up zoomed in, snap it back to normal.
+  const vp = document.querySelector('meta[name="viewport"]');
+  const vpContent = vp.getAttribute("content");
+  if (window.visualViewport) {
+    visualViewport.addEventListener("resize", () => {
+      if (visualViewport.scale > 1.01) {
+        vp.setAttribute("content", vpContent + ", minimum-scale=1");
+        requestAnimationFrame(() => vp.setAttribute("content", vpContent));
+        rehome();
+      }
+    });
+  }
   applyOpts(); rehome(); showJoin();
 })();
 </script>

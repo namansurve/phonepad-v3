@@ -47,7 +47,7 @@ import webbrowser
 
 from aiohttp import WSMsgType, web
 
-VERSION = "3.1.0"
+VERSION = "3.1.1"
 REPO = "namansurve/phonepad-v3"
 HERE = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
 STATIC = os.path.join(HERE, "static")
