@@ -471,7 +471,11 @@
       if (e.pointerId !== id) return;
       let dx = e.clientX - rect.left - ox, dy = e.clientY - rect.top - oy;
       const d = Math.hypot(dx, dy);
-      if (d > R) { dx *= R / d; dy *= R / d; }
+      if (d > R) {
+        // Floating stick: the base trails the thumb, so pulling back responds at once
+        if (floating) { ox += dx * (1 - R / d); oy += dy * (1 - R / d); }
+        dx *= R / d; dy *= R / d;
+      }
       draw(ox + dx, oy + dy);
       const mag = Math.min(d / R, 1);
       const scale = mag < 0.08 ? 0 : (mag - 0.08) / 0.92 / (mag || 1);   // dead zone, rescaled
@@ -499,6 +503,7 @@
     zone.addEventListener(MOVE, move);
     zone.addEventListener("pointerup", end);
     zone.addEventListener("pointercancel", end);
+    zone.addEventListener("lostpointercapture", end);   // never stay held if the browser drops the touch
     return { home, reset() { id = null; edge = false; zone.classList.remove("held"); home(); } };
   }
 
